@@ -1,0 +1,61 @@
+/* Where the logo's colours go. Loaded last on every page; the palette itself is at the top of style.css.
+   Rules start with :root so they outrank the older rules in journal.css, island.css and journey.css.
+   Buttons and dark panels are navy. Lime marks a few highlights on dark backgrounds; red only the small trail dots. */
+:root ::selection{background:var(--selection);color:var(--ink)}
+:root :focus-visible{outline-color:var(--royal)}
+:root :is(.scene,.vista *,.closing *):focus-visible{outline-color:var(--gold)}
+:root header{box-shadow:0 1px 0 #16235915}
+:root #nav{color:var(--ink);background:white}
+:root #nav a:is(:hover,:focus-visible,[aria-current]){color:var(--hover)}
+:root .nav-trail svg{stroke:var(--royal)}
+:root .nav-trail svg path+path{fill:var(--red)}
+:root .btn:not(.gold){background:var(--royal)}
+:root .btn:not(.gold):is(:hover,:focus-visible){background:var(--royal-hover)}
+:root .btn:not(.gold) .route{color:var(--btn-arrow)}
+:root .gold{color:var(--ink);background:var(--gold)}
+:root .gold:hover{background:var(--pale-leaf)}
+:root .over:before{background:var(--royal)}
+:root .over .sun{color:var(--gold)}
+:root :is(.mast,.vista,.triphead) .over:before{background:var(--gold)}
+:root :is(.invitation,.mast,.closing,.vista) em{color:var(--pale-leaf)}
+:root :is(.dawn,.shot,.triphead,.mast,.vista,.closing){background:var(--night)}
+:root .invitation{text-shadow:0 2px 24px #04113490}
+:root :is(.invitation h1,.scene-label){text-shadow:0 2px 14px #0411349e}
+:root .scene:after{background:linear-gradient(#07133b65,#07133962 35%,#101d4404 65%,#050c2ec9)}
+:root .scene:nth-child(3):after{background:linear-gradient(#08133645,#060e2b99 34%,#07163c0c 62%,#050e2cb5)}
+:root .scene-label b{color:var(--ink);background:var(--gold);box-shadow:0 2px 14px #050d3526}
+:root .scene:is(:hover,:focus-visible) b{background:var(--pale-leaf);color:var(--royal)}
+:root :is(.mast,.vista,.triphead):after{background:linear-gradient(90deg,#071138cc,#0a174669 58%,#0d225420)}
+:root .closing:before{background:linear-gradient(#07144bc9,#050e38c4),url(assets/estate.jpg) center 64%/cover}
+:root .review-intro:before{background:linear-gradient(100deg,#0a1436e6,#0c183c81 61%,#0c183c23)}
+:root :is(.tour .row .route,.day>.route,.save),:root summary:after{background:var(--pale-blue);color:var(--royal)}
+:root :is(.tour,.day):is(:hover,:focus-visible) .route,:root details[open] summary:after{color:var(--ink);background:var(--gold)}
+:root .photo span{background:white;color:var(--royal)}
+:root .save[aria-pressed=true]{background:var(--royal);color:white}
+:root .note{border-color:var(--gold)}
+:root .note strong{color:var(--royal)}
+:root :is(.jump a,.foot a,.go):hover{color:var(--hover)}
+:root .vista .go:hover{color:var(--pale-leaf)}
+:root :is(.go,.end) .route{color:var(--hover)}
+:root .vista .go .route{color:var(--gold)}
+:root :is(.favourites,.day,.day:last-child,dt,dd){border-color:var(--rule)}
+:root :is(.months button,.chips span,select,input,textarea){border-color:var(--field)}
+:root .months button[aria-pressed=true]{background:var(--royal);box-shadow:inset 0 -3px 0 var(--gold)}
+:root :is(.months button,.chips span):hover{border-color:var(--royal)}
+:root .chips :checked+span{background:var(--royal)}
+:root dialog::backdrop{background:#050d39ab}
+:root .route circle{fill:var(--red)}
+:root :is(.btn:not(.gold),.vista,.triphead) .route circle{fill:currentColor}
+:root .wa{background:var(--royal);box-shadow:0 10px 28px #0a12363d}
+:root .wa:hover{background:var(--royal-hover)}
+:root .wa .i{color:var(--gold)}
+@media(max-width:980px){
+  :root #nav .route{color:var(--royal);background:var(--pale-blue)}
+  :root #nav a:is([aria-current],:hover,:focus-visible) .route{color:var(--ink);background:var(--gold)}
+  :root header:before{background:#04113d70}
+}
+@media(max-width:740px){
+  :root :is(.scene,.scene:nth-child(3)):after{background:linear-gradient(0deg,#071336bd,transparent 69%)}
+  :root .scene:nth-child(2):after{background:linear-gradient(#051539a6,#03154038 62%,#041438b5)}
+  :root :is(.mast,.vista,.triphead):after{background:linear-gradient(90deg,#06143abf,#04123667)}
+}
