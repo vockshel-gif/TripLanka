@@ -67,8 +67,8 @@ foams[i].style.visibility = f > .002 && f < .998 ? "visible" : "hidden"; put(foa
 });
 veil.style.opacity = seg(p, .5, .58).toFixed(3);
 const show = (el, a, z, a2 = 2, z2 = 3) => { const o = seg(p, a, z), gone = seg(p, a2, z2); fade(el, o * (1 - gone)); put(el, 0, (1 - ease(o)) * (tall && el === one ? 18 : 46) - ease(gone) * 60); };
-show(one, tall ? .24 : .2, tall ? .3 : .27, .4, .46); show(two, .54, .61, .7, .76); show(three, .81, .88);
-const a = seg(p, .87, .93); after.style.opacity = a.toFixed(3); put(after, 0, (1 - ease(a)) * 26);
+show(one, tall ? .23 : .19, tall ? .28 : .25, .41, .46); show(two, .52, .58, .72, .77); show(three, .8, .86);
+const a = seg(p, .84, .91); after.style.opacity = a.toFixed(3); put(after, 0, (1 - ease(a)) * 26);
 },
 };
 });
@@ -306,8 +306,8 @@ new IntersectionObserver((seen) => { here = seen.at(-1).isIntersecting; go(); })
 function show() {
 const p = at, z = 1 + .2 * ease(p);
 put(film, 0, 0, z); put(still, 0, 0, z);
-const a = seg(p, .06, .2) * (1 - seg(p, .44, .54)), b = seg(p, .56, .7);
-fade(one, a); put(one, 0, (1 - ease(seg(p, .06, .22))) * 50 - ease(seg(p, .44, .56)) * 50);
+const a = seg(p, .01, .11) * (1 - seg(p, .5, .57)), b = seg(p, .59, .69);
+fade(one, a); put(one, 0, (1 - ease(seg(p, .01, .13))) * 50 - ease(seg(p, .5, .58)) * 50);
 fade(two, b); put(two, 0, (1 - ease(b)) * 50);
 }
 return {
@@ -355,7 +355,7 @@ fact(ride, days[i][4]); fact(bed, days[i][5] && `Night in ${days[i][5]}`); fact(
 ticks.forEach((t, k) => { t.classList.toggle("on", k === i); });
 for (const el of [to, note, facts]) el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.16,.8,.24,1)" });
 }
-const leg = () => (s.tail ? [.03, .95] : [.04, .8]);
+const leg = () => (s.tail ? [.03, .95] : [.04, .88]);
 const visit = (i) => (s.flat ? show(i) : go(s.top + (s.size - H) * mix(...leg(), i / 11)));
 ticks.forEach((t, i) => t.addEventListener("click", () => visit(i)));
 back.addEventListener("click", () => visit(Math.max(0, shown - 1))); next.addEventListener("click", () => visit(Math.min(11, shown + 1)));
