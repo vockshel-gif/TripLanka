@@ -19,20 +19,20 @@ scenes.push(s);
 }
 }
 scene("coast", (s) => {
-const first = $(".first", s.el), photo = $("picture", first), turns = $$(".turn", s.el), foams = $$(".foam", s.el), veil = $(".veil", s.el);
+const reel = $(".herofilm", s.el), lead = $("video", reel), shade = $(".shade", s.el), turns = $$(".turn", s.el), foams = $$(".foam", s.el), veil = $(".veil", s.el);
 const cover = $(".cover", s.el), g = $("g", cover), line = $(".line", cover), shallows = $(".shallows", cover);
 const hello = $(".hello", s.el), say = $(".say", s.el), [one, two, three] = say.children, after = $(".after", s.el);
 if (!motion) { s.stage.after(say); return {}; }
-const MX = 330, MY = 287; let K0 = 9, K1 = 1, C0 = [0, 0], C1 = [0, 0], top = 0, low = 0, tall = false;
-const reels = turns.map((t) => $("video", t)), films = new Map(reels.map((v) => [v, false])), saving = navigator.connection?.saveData; let here = false;
+const MX = 330, MY = 287; let K0 = 9, K1 = 1, C0 = [0, 0], C1 = [0, 0], top = 0, land = null, tall = false;
+const reels = turns.map((t) => $("video", t)), films = new Map([lead, ...reels].map((v) => [v, false])), saving = navigator.connection?.saveData; let here = false;
 const load = (v) => {
 if (v.poster) return; const from = v.dataset.film + (W < 700 ? "-s" : ""); v.poster = from + ".webp";
 if (!saving) { v.preload = "auto"; v.src = from + ".mp4"; }
 };
 const go = (v) => { if (films.get(v)) load(v); if (films.get(v) && here && !saving) v.play().catch(() => {}); else v.pause(); };
 prepareFilms = () => {
-load(reels[0]); if (reels[0].readyState > 3) load(reels[1]); else reels[0].addEventListener("canplaythrough", () => load(reels[1]), { once: true });
-return saving ? [] : [reels[0]];
+const queue = [...films.keys()], next = () => { const v = queue.shift(); if (!v) return; load(v); if (v.readyState > 3) next(); else v.addEventListener("canplaythrough", next, { once: true }); };
+next(); return saving ? [] : [lead];
 };
 const roll = (v, want) => { if (films.get(v) !== want) { films.set(v, want); go(v); } };
 new IntersectionObserver((seen) => { here = seen.at(-1).isIntersecting; films.forEach((_, v) => go(v)); }).observe(s.stage);
@@ -46,15 +46,18 @@ const a = W / 2 / K0 + 9, b = H / 2 / K0 + 9;
 if ([[-a, -b], [a, -b], [-a, b], [a, b], [0, -b], [0, b], [-a, 0], [a, 0]].every(([x, y]) => inside(F[0] + x, F[1] + y))) break;
 }
 top = tall ? one.offsetTop + one.offsetHeight + 40 : 112; const room = H - spare - top - (tall ? 34 : 44), h = Math.max(200, tall ? Math.min(room, W * 1.35) : Math.min(room, W * .74));
-K1 = h / 501; C1 = [tall ? W / 2 : W * .735, top + room / 2]; C0 = [W / 2 - K0 * (F[0] - MX), H / 2 - K0 * (F[1] - MY)]; low = C1[1] + h / 2 + 6;
+K1 = h / 501; C1 = [tall ? W / 2 : W * .735, top + room / 2]; C0 = [W / 2 - K0 * (F[0] - MX), H / 2 - K0 * (F[1] - MY)]; land ||= line.getBBox();
 },
 draw(p) {
 const out = ease(seg(p, .02, .25)), z = out * (1 - ease(seg(p, .42, .57))), k = K0 * (K1 / K0) ** z, w = (K0 - k) / (K0 - K1);
 cover.style.visibility = z ? "visible" : "hidden";
 if (z) g.setAttribute("transform", `translate(${mix(C0[0], C1[0], w).toFixed(2)} ${mix(C0[1], C1[1], w).toFixed(2)}) scale(${k.toFixed(4)}) translate(${-MX} ${-MY})`);
 const sh = seg(p, .22, .3) * (1 - seg(p, .42, .46)); shallows.style.opacity = sh.toFixed(3); shallows.style.visibility = sh ? "visible" : "hidden";
-if (tall) { put(photo, 0, out * (low - H * .66 + 8), 1); first.style.setProperty("--head", seg(p, .02, .08).toFixed(3)); first.style.setProperty("--foot", (1 - seg(p, .19, .25)).toFixed(3)); }
-else put(photo, -out * W * .035, out * H * .07 - p * H * .03, 1 + out * .06);
+if (z) {
+const X = mix(C0[0], C1[0], w), Y = mix(C0[1], C1[1], w), l = clamp(X + k * (land.x - MX), 0, W), r = clamp(X + k * (land.x + land.width - MX), 0, W), t = clamp(Y + k * (land.y - MY), 0, H), b = clamp(Y + k * (land.y + land.height - MY), 0, H);
+put(reel, (l + r - W) / 2, (t + b - H) / 2, Math.min(1, Math.max((r - l) / W, (b - t) / H) + .02));
+} else put(reel, 0, 0);
+fade(shade, 1 - seg(p, .04, .14)); roll(lead, p < .43);
 put(hello, 0, -ease(seg(p, 0, .15)) * H * .22); fade(hello, 1 - seg(p, .04, .12));
 turns.forEach((t, i) => {
 const f = ease(seg(p, [.28, .7][i], [.42, .83][i]));
@@ -392,6 +395,13 @@ tabs.forEach((b, i) => b.addEventListener("click", () => show(i)));
 back.addEventListener("click", () => show(now - 1)); next.addEventListener("click", () => show(now + 1));
 box.addEventListener("touchstart", (ev) => { from = [ev.touches[0].clientX, ev.touches[0].clientY]; }, { passive: true });
 box.addEventListener("touchend", (ev) => { if (!from) return; const x = ev.changedTouches[0].clientX - from[0], y = ev.changedTouches[0].clientY - from[1]; from = null; if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5) show(now - Math.sign(x)); }, { passive: true });
+const list = $(".guests", s.el), more = $(".guests-end button", s.el);
+list.setAttribute("data-short", ""); more.hidden = false;
+more.addEventListener("click", () => {
+const first = $$("li", list).find((li) => !li.offsetHeight);
+list.removeAttribute("data-short"); more.hidden = true;
+if (first) { first.tabIndex = -1; first.focus({ preventScroll: true }); }
+});
 return {};
 });
 scene("shore", (s) => {
