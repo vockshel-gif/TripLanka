@@ -459,43 +459,20 @@ r.el.addEventListener("pointermove", (ev) => { if (x !== null) r.el.scrollLeft =
 for (const n of ["pointerup", "pointercancel"]) r.el.addEventListener(n, () => { x = null; });
 r.el.addEventListener("dragstart", (ev) => ev.preventDefault());
 }
-const bar = $(".bar"), nav = $("nav", bar), swell = $(".swell"), items = $$("[data-at]", nav), up = $(".up"), form = $(".ask"), path = document.body.dataset.path;
+const bar = $(".bar"), nav = $("nav", bar), items = $$("[data-at]", nav), up = $(".up"), form = $(".ask"), path = document.body.dataset.path;
 let here = null, bands = [], shownTrack = "", lastY = 0, rising = false, formTop = 1e9, formSize = 0, pageEnd = 1;
-const line = { x: 0, w: 0, vx: 0, vw: 0, tx: 0, tw: 0, on: false, last: 0, run: 0 };
-const lay = () => { swell.style.width = line.w.toFixed(2) + "px"; swell.style.transform = `translateX(${line.x.toFixed(2)}px)`; };
-function glide(now) {
-const dt = Math.min(.034, (now - line.last) / 1000 || .016), pull = 7.5, fall = Math.exp(-pull * dt); line.last = now;
-for (const [a, v, t] of [["x", "vx", "tx"], ["w", "vw", "tw"]]) { const gap = line[a] - line[t], c = (line[v] + pull * gap) * dt; line[a] = line[t] + (gap + c) * fall; line[v] = (line[v] - pull * c) * fall; }
-const there = Math.abs(line.x - line.tx) + Math.abs(line.w - line.tw) < .2 && Math.abs(line.vx) + Math.abs(line.vw) < 4;
-if (there) Object.assign(line, { x: line.tx, w: line.tw, vx: 0, vw: 0 });
-lay(); line.run = there ? 0 : requestAnimationFrame(glide);
-}
-function ripple(el) {
-swell.style.opacity = el ? 1 : 0; if (!el || !el.offsetWidth) { if (!el) line.on = false; return; }
-line.tx = el.offsetLeft + 12; line.tw = el.offsetWidth - 24;
-if (!line.on) {
-let from; try { from = JSON.parse(sessionStorage.getItem("line")); sessionStorage.removeItem("line"); } catch {}
-line.on = true; Object.assign(line, { x: from ? from[0] : line.tx, w: from ? from[1] : line.tw, vx: from ? from[2] : 0, vw: 0 }); lay();
-}
-if (!motion) { line.x = line.tx; line.w = line.tw; lay(); } else if (!line.run) { line.last = performance.now(); line.run = requestAnimationFrame(glide); }
-}
-addEventListener("pagehide", () => { try { if (line.on) sessionStorage.setItem("line", JSON.stringify([line.x, line.w, line.vx])); } catch {} });
-const current = () => items.find((i) => i.dataset.at === here);
-let homeward, chosen = null, letGo;
-const rest = () => chosen || (bar.hasAttribute("data-open") ? items.find((i) => i.dataset.at === "tours") : current());
-const aim = () => nav.querySelector("[data-at]:hover") || rest();
-const settle = () => { clearTimeout(homeward); homeward = setTimeout(() => ripple(aim()), 140); };
-const free = () => { clearTimeout(letGo); chosen = null; settle(); };
-items.forEach((i) => i.tagName === "A" && i.addEventListener("click", (ev) => { if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return; chosen = i; clearTimeout(homeward); ripple(i); clearTimeout(letGo); letGo = setTimeout(free, 2500); }));
+let chosen = null, letGo;
+const tell = () => items.forEach((i) => (i.dataset.at === (chosen || here) ? i.setAttribute("aria-current", "true") : i.removeAttribute("aria-current")));
+const free = () => { clearTimeout(letGo); if (chosen) { chosen = null; tell(); } };
+const head = (at) => { chosen = at; tell(); clearTimeout(letGo); letGo = setTimeout(free, 2500); };
+items.forEach((i) => i.tagName === "A" && i.addEventListener("click", (ev) => { if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) head(i.dataset.at); }));
+if (location.hash.length > 1) { const at = document.getElementById(location.hash.slice(1))?.dataset.at; if (at) head(at); }
 addEventListener("scrollend", () => { if (chosen) { clearTimeout(letGo); letGo = setTimeout(free, 200); } });
-addEventListener("pageshow", (ev) => { if (ev.persisted) { sessionStorage.removeItem("line"); free(); } });
-items.forEach((i) => { i.addEventListener("pointerenter", () => { clearTimeout(homeward); ripple(i); }); i.addEventListener("focus", () => i.matches(":focus-visible") && ripple(i)); });
-{ const watch = new ResizeObserver(() => ripple(aim())); [nav, ...items].forEach((el) => watch.observe(el)); }
-nav.addEventListener("pointerleave", settle); nav.addEventListener("focusout", settle);
+addEventListener("pageshow", (ev) => { if (ev.persisted) free(); });
 function chrome(y) {
 bar.toggleAttribute("data-slim", y > 60);
-const b = bands.find((b) => y + H * .5 >= b.top && y + H * .5 < b.end), at = path === "home" ? b?.el.dataset.at || "home" : path === "tour" ? "tours" : path === "about" ? "team" : "";
-if (at !== here) { here = at; items.forEach((i) => (i.dataset.at === at ? i.setAttribute("aria-current", "true") : i.removeAttribute("aria-current"))); settle(); }
+const b = bands.find((b) => y + H * .5 >= b.top && y + H * .5 < b.end), at = path === "home" ? (b ? b.el.dataset.at || "" : here ?? "home") : path === "tour" ? "tours" : path === "about" ? "team" : "";
+if (at !== here) { here = at; tell(); }
 const track = b?.ink || "dark";
 if (track !== shownTrack) { shownTrack = track; root.style.setProperty("--track", track === "light" ? "var(--blue)" : "var(--white)"); root.style.setProperty("--thumb", track === "light" ? "rgb(var(--w) / .5)" : "rgb(var(--b) / .4)"); }
 const max = pageEnd;
@@ -509,7 +486,6 @@ const open = (on) => {
 clearTimeout(wait); due = false; if (on === isOpen()) return;
 if (on) { openY = scrollY; openAt = performance.now(); }
 bar.toggleAttribute("data-open", on); tab.setAttribute("aria-expanded", on);
-settle();
 };
 const soon = (on, ms) => { clearTimeout(wait); due = on; wait = setTimeout(() => open(on), ms); };
 const mouse = (fn) => (ev) => { if (ev.pointerType === "mouse") fn(ev); };
@@ -549,7 +525,7 @@ for (const d of slides) { d.off = W < 1000; if (d.off) d.el.style.transform = ""
 bands = $$("[data-ink]").map((el) => { const r = el.getBoundingClientRect(); return { top: r.top + scrollY, end: r.bottom + scrollY, ink: el.dataset.ink, el }; });
 if (form) { const r = form.getBoundingClientRect(); formTop = r.top + scrollY; formSize = r.height; }
 pageEnd = Math.max(1, root.scrollHeight - innerHeight);
-ripple(aim()); wake();
+wake();
 }
 function tick(now) {
 const dt = lastTime ? Math.min(64, now - lastTime) : 1000, y = Math.max(0, scrollY), k = 1 - Math.exp(-dt / 95); lastTime = now; let busy = false;
