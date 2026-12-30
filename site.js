@@ -221,7 +221,12 @@ if (motion && !rush) for (const el of [month, tip, fit]) el.animate([{ opacity: 
 const wheel = $(".hit", ring), row = $(".dial", s.el), MONTH = 1 / 12;
 let aim = MONTH / 2, shown = aim, turn = null, moved = false, rolling = 0, mine = false, rest;
 const place = () => { const p = ((shown % 1) + 1) % 1; pos = p * 12 - .5; hand.style.transform = `rotate(${(p * 360).toFixed(2)}deg)`; show(Math.floor(p * 12) % 12); };
-const head = (to) => { aim = to; if (motion) { busyTill = performance.now() + 900; wake(); } else { shown = aim; place(); paint(0, 0); } };
+const head = (to) => {
+aim = to;
+const monthIndex = ((Math.floor(to * 12) % 12) + 12) % 12;
+s.el.dispatchEvent(new CustomEvent("travelmonth", { detail: sky.months[monthIndex][0], bubbles: true }));
+if (motion) { busyTill = performance.now() + 900; wake(); } else { shown = aim; place(); paint(0, 0); }
+};
 const centre = (p) => (Math.floor(p * 12) + .5) / 12;
 const pick = (i) => { const to = (i + .5) / 12; head(to + Math.round(aim - to)); };
 const from = (ev) => { const r = map.getBoundingClientRect(), x = ev.clientX - r.left - r.width / 2, y = ev.clientY - r.top - r.height / 2; return { a: Math.atan2(x, -y) / (2 * Math.PI), far: Math.hypot(x, y) / r.width, r }; };
@@ -330,37 +335,41 @@ lastY = y; if (at !== before) show(); return at !== goal;
 scene("route", (s) => {
 const pics = $$(".now-pics img", s.el), [back, next] = $$(".step button", s.el), count = $(".step span", s.el);
 const chart = $(".chart", s.el), days = JSON.parse(chart.dataset.days), pan = $(".pan", s.el), hill = $(".hill", s.el), grow = $(".grow", s.el), dot = $(".dot", s.el), drop = $(".plumb", s.el), row = $(".ticks", s.el);
-const peaks = $$(".peak", s.el).map((e) => [e, +e.dataset.day]), ticks = $$(".tick", s.el);
-const [day, to, note] = [$(".day b", s.el), $(".to", s.el), $(".now .note", s.el)], fare = $(".fare", s.el), facts = $(".facts", s.el), [ride, bed, tall] = $$(".facts span", s.el);
-let pw = 0, ph = 0, cw = 0;
+const peak = $(".peak", s.el), ticks = $$(".tick", s.el);
+const day = $(".day b", s.el), to = $(".to", s.el), note = $(".now .note", s.el), ride = $(".ride", s.el);
+let pw = 0, ph = 0, cw = 0, side = 0;
 function measure() {
-pw = pan.offsetWidth; ph = pan.offsetHeight; cw = chart.clientWidth - 2 * parseFloat(getComputedStyle(chart).paddingLeft);
-s.tail = getComputedStyle(fare).position === "absolute" ? fare.offsetHeight : 0; s.el.style.setProperty("--tail", s.tail + "px");
-s.stage.style.setProperty("--sea", Math.round(chart.offsetTop + pan.offsetTop + ph * .9333 + 3) + "px");
+side = parseFloat(getComputedStyle(chart).paddingLeft);
+pw = pan.offsetWidth; ph = pan.offsetHeight; cw = chart.clientWidth - 2 * side;
+s.stage.style.setProperty("--sea", Math.round(chart.offsetTop + pan.offsetTop + ph * .9333 + 8) + "px");
 }
-if (!motion) return { measure };
 new ResizeObserver(() => { if (pan.offsetHeight !== ph || pan.offsetWidth !== pw) { measure(); s.at = null; wake(); } }).observe(pan);
-let shown = -1, held = null, heldAt = 0, last = 0;
+let shown = -1;
 const y = (x) => {
 const i = clamp(Math.floor(x), 0, 10), t = x - i, a = days[i], b = days[i + 1];
 return 560 - ((1 + 2 * t) * (1 - t) ** 2 * a[2] + t * (1 - t) ** 2 * a[3] + t * t * (3 - 2 * t) * b[2] + t * t * (t - 1) * b[3]) / 2000 * 480;
 };
-const fact = (el, text) => { el.hidden = !text; if (text) $("b", el).textContent = text; };
 function show(i) {
 if (i === shown) return; shown = i;
 count.textContent = `${i + 1} of ${days.length}`; back.disabled = !i; next.disabled = i === days.length - 1;
 pics.forEach((el, k) => el.toggleAttribute("data-on", k === days[i][6]));
-day.textContent = i + 1; to.textContent = days[i][0]; note.textContent = days[i][1];
-fact(ride, days[i][4]); fact(bed, days[i][5] && `Night in ${days[i][5]}`); fact(tall, days[i][2] && `${days[i][2].toLocaleString("en-GB")} m up`);
-ticks.forEach((t, k) => { t.classList.toggle("on", k === i); });
-for (const el of [to, note, facts]) el.animate([{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 420, easing: "cubic-bezier(.16,.8,.24,1)" });
+day.textContent = String(i + 1).padStart(2, "0"); to.textContent = days[i][0]; note.textContent = days[i][1];
+s.el.toggleAttribute("data-hills", days[i][2] > 450);
+ride.hidden = !days[i][4]; ride.textContent = days[i][4];
+$("span", peak).textContent = days[i][5]; $("small", peak).textContent = days[i][7];
+if (!motion) { peak.style.left = (i + .5) / days.length * 100 + "%"; peak.style.top = y(i) / 6 + "%"; }
+ticks.forEach((t, k) => { t.classList.toggle("on", k === i); if (k === i) t.setAttribute("aria-current","step"); else t.removeAttribute("aria-current"); });
+if (motion) for (const el of [to, note]) el.animate([{ opacity: .3, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "cubic-bezier(.16,.8,.24,1)" });
 }
-const leg = () => (s.tail ? [.03, .95] : [.04, .88]);
-const visit = (i) => (s.flat ? show(i) : go(s.top + (s.size - H) * mix(...leg(), i / 11)));
+const leg = [.04, .93];
+const visit = (i) => {
+if (!s.flat && motion) return go(s.top + (s.size - H) * mix(...leg, i / 11));
+show(i);
+if (motion) s.draw(1, 1);
+chart.scrollLeft = (i + .5) * pw / days.length - cw / 2;
+};
 ticks.forEach((t, i) => t.addEventListener("click", () => visit(i)));
 back.addEventListener("click", () => visit(Math.max(0, shown - 1))); next.addEventListener("click", () => visit(Math.min(11, shown + 1)));
-chart.addEventListener("pointermove", (ev) => { if (ev.pointerType !== "mouse") return; heldAt = scrollY; const r = pan.getBoundingClientRect(); held = clamp(Math.round(((ev.clientX - r.left) / pw * 1440 - 60) / 120), 0, Math.round(last)); show(held); });
-chart.addEventListener("pointerleave", () => { held = null; show(Math.round(last)); });
 let from = null;
 for (const el of [chart, $(".now", s.el)]) {
 el.addEventListener("touchstart", (ev) => { from = [ev.touches[0].clientX, ev.touches[0].clientY]; }, { passive: true });
@@ -370,18 +379,88 @@ show(0);
 return {
 measure,
 draw(p, e) {
-if (s.flat) p = e = 1;
+if (s.flat) { p = mix(...leg, shown / 11); e = 1; }
 hill.style.transform = `scaleY(${(.06 + .94 * ease(seg(e, .5, 1))).toFixed(4)})`;
-const D = (last = seg(p, ...leg()) * 11), x = (60 + D * 120) / 1440, move = s.flat ? 0 : -clamp(x * pw - cw * .56, 0, Math.max(0, pw - cw));
+const D = seg(p, ...leg) * 11, x = (60 + D * 120) / 1440, move = s.flat ? 0 : -clamp(x * pw - cw * .56, 0, Math.max(0, pw - cw));
+row.style.setProperty("--pan-edge", (-move - side).toFixed(2) + "px");
 grow.style.clipPath = `inset(-20px ${((1 - x) * 100).toFixed(3)}% -90px -100vw)`; grow.style.opacity = dot.style.opacity = drop.style.opacity = seg(e, .96, 1).toFixed(2);
 const top = y(D) / 600 * ph; put(dot, x * pw, top); drop.style.transform = `translate3d(${(x * pw).toFixed(2)}px,${top.toFixed(2)}px,0) scaleY(${Math.max(0, ph * .9333 + 36 - top).toFixed(1)})`; put(pan, move, 0); put(row, move, 0);
-for (const [el, k] of peaks) { el.classList.toggle("seen", e > .9); el.classList.toggle("on", D > k - .12); }
-if (held !== null && Math.abs(scrollY - heldAt) > 3) held = null;
-if (held === null) show(Math.round(D));
-const f = s.flat ? 1 : seg(e, .8, 1); fade(fare, f); put(fare, 0, (1 - ease(f)) * 40);
+put(peak, x * pw, top);
+show(Math.round(D));
 },
 };
 });
+for (const card of $$(".crew")) {
+const stamp = $(".stamp", card), clock = $(".clock", stamp);
+const local = new Intl.DateTimeFormat("en-GB", { timeZone:"Asia/Colombo", hour:"2-digit", minute:"2-digit" });
+const updateTime = () => {
+clock.textContent = local.format(new Date());
+stamp.setAttribute("aria-label", "Colombo local time " + clock.textContent);
+};
+updateTime();
+setInterval(updateTime, 15000);
+const group = $(".portraits", card), faces = $$(".portrait", group);
+const [prev, next] = $$(".controls button", card), n = faces.length;
+const name = $("h4", card), role = $("footer p", card);
+let current = 0, start = null, swiped = false;
+function select(index, direction = 0) {
+current = (index + n) % n;
+const active = faces[current];
+const compact = card.clientWidth <= 600;
+faces.forEach((face, i) => {
+let offset = (i - current + n) % n;
+if (offset > n / 2) offset -= n;
+face.style.setProperty("--slot", offset);
+face.toggleAttribute("data-near", Math.abs(offset) <= 1);
+face.setAttribute("aria-pressed", face === active);
+face.tabIndex = compact && face !== active ? -1 : 0;
+});
+group.style.setProperty("--sun-x", (4 + 92 * (current + .5) / n - 10.5) + "cqw");
+if (name.textContent !== active.dataset.name) {
+name.textContent = active.dataset.name;
+role.textContent = active.dataset.role;
+}
+if (compact && direction && motion) {
+for (const portrait of $$("[data-near]", group)) {
+portrait.animate([{ translate: Math.sign(direction) * 100 + "% 0" }, { translate:"0 0" }],
+{ duration:380, easing:"cubic-bezier(.18,.8,.2,1)" });
+}
+}
+}
+faces.forEach((face, i) => {
+face.addEventListener("pointermove", (e) => {
+if (e.pointerType === "mouse" && !e.buttons && card.clientWidth > 600 && i !== current) select(i);
+});
+face.addEventListener("click", (e) => {
+if (!swiped || !e.detail) select(i, Number(face.style.getPropertyValue("--slot")));
+});
+face.addEventListener("focus", () => { if (card.clientWidth > 600) select(i); });
+});
+prev.addEventListener("click", () => select(current - 1, -1));
+next.addEventListener("click", () => select(current + 1, 1));
+group.addEventListener("keydown", (e) => {
+if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+e.preventDefault();
+const dir = e.key === "ArrowRight" ? 1 : -1;
+select(current + dir, dir);
+faces[current].focus({ preventScroll:true });
+});
+group.addEventListener("pointerdown", (e) => {
+swiped = false;
+start = e.isPrimary ? e : null;
+if (start) e.target.setPointerCapture(e.pointerId);
+});
+group.addEventListener("pointercancel", () => { start = null; });
+group.addEventListener("pointerup", (e) => {
+if (!start || start.pointerId !== e.pointerId) return;
+const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY;
+start = null;
+swiped = Math.abs(dx) > 38 && Math.abs(dx) > 1.4 * Math.abs(dy);
+if (swiped) select(current - Math.sign(dx), -Math.sign(dx));
+});
+select(0);
+new ResizeObserver(() => select(current)).observe(card);
+}
 scene("voices", (s) => {
 const box = $(".rv", s.el), quotes = $$("figure", box), pics = $$(".rv-pics img", box), tabs = $$(".rv-tabs button", box), [back, next] = $$(".step button", box), count = $(".step span", box);
 let now = 0, from = null;
@@ -518,7 +597,7 @@ let lastTime = 0, awake = false;
 function measure() {
 W = root.clientWidth; const st = $(".coast .stage"); H = motion && st ? Math.max(innerHeight, st.offsetHeight) : innerHeight; spare = ruler.offsetHeight;
 for (const s of scenes) { s.flat = !!s.stage && getComputedStyle(s.stage).position !== "sticky"; s.measure?.(); }
-for (const s of scenes) { const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.size = r.height - (s.tail || 0); s.at = null; }
+for (const s of scenes) { const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.size = r.height; s.at = null; }
 for (const d of drifts) { const r = d.el.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; }
 for (const d of reels) { const r = d.el.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; d.far = Math.min(d.el.scrollWidth - d.el.clientWidth, W * .8); }
 for (const d of slides) { d.off = W < 1000; if (d.off) d.el.style.transform = ""; const r = d.box.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; }
@@ -721,8 +800,37 @@ sel.addEventListener("change", sync); addEventListener("pageshow", sync);
 addEventListener("resize", () => isOpen() && place());
 const deal = opts.findIndex((o) => o.dataset.tour === "offer");
 if (deal > -1) $$(".promo .btn, .flyer .btn").forEach((a) => a.addEventListener("click", () => choose(deal)));
+if (sel.name === "month") {
+const key = "tripSriLanka.month";
+let manual = false;
+const remember = () => {
+try { sessionStorage.setItem(key, JSON.stringify({ month: sel.value, manual })); } catch {}
+};
+const restore = () => {
+try {
+const saved = JSON.parse(sessionStorage.getItem(key));
+if (saved && opts.some(o => o.value === saved.month)) {
+manual = saved.manual;
+sel.value = saved.month;
+sync();
+}
+} catch {}
+};
+restore();
+addEventListener("pageshow", restore);
+sel.addEventListener("change", () => { manual = true; remember(); });
+document.addEventListener("travelmonth", ({ detail }) => {
+if (manual || sel.value === detail) return;
+sel.value = detail;
+sync();
+remember();
+});
+}
 const tour = opts.findIndex((o) => o.value === form.dataset.from);
-if (tour > -1) $$(".title .btn").forEach((a) => a.addEventListener("click", () => choose(tour)));
+if (form.dataset.from && (tour > -1 || sel.name === "length")) {
+if (!sel.value) choose(tour > -1 ? tour : 0);
+if (tour > -1) $(".title .btn")?.addEventListener("click", () => choose(tour));
+}
 sel.hidden = true; sel.after(face); form.append(list); sync();
 });
 document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest(".face, .picks")) closers.forEach((c) => c()); });
