@@ -669,10 +669,10 @@ menu.style.setProperty("--m", getComputedStyle(menu).getPropertyValue("--m")); m
 const closers = [];
 form && $$("select", form).forEach((sel) => {
 const make = (tag, cls, more = {}) => { const el = document.createElement(tag); el.className = cls; for (const k in more) el.setAttribute(k, more[k]); return el; };
-const opts = [...sel.options], id = `pick-${sel.name}`;
+const opts = [...sel.options].slice(1), id = `pick-${sel.name}`; // the first one is only the prompt
 const face = make("button", "face", { type: "button", role: "combobox", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-controls": id });
 const list = make("div", `picks by-${sel.name}`, { id, role: "listbox", "aria-label": sel.getAttribute("aria-label") });
-let into = list, active = 0, typed = "", typedAt = 0;
+let into = list, active = -1, typed = "", typedAt = 0;
 const rows = opts.map((o, i) => {
 if (o.dataset.tour && into === list) {
 into = make("div", "ours", { role: "group", "aria-label": "Or one of our tours" });
@@ -686,11 +686,11 @@ row.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse" && 
 row.addEventListener("click", () => { if (!isOpen()) return; choose(i); close(); });
 into.append(row); return row;
 });
-const isOpen = () => list.hasAttribute("data-open");
+const isOpen = () => list.hasAttribute("data-open"), chosen = () => sel.selectedIndex - 1; // -1 until something is chosen
 const sync = () => {
-face.textContent = opts[sel.selectedIndex].text;
+face.textContent = sel.options[Math.max(0, sel.selectedIndex)].text; face.toggleAttribute("data-empty", chosen() < 0);
 face.setAttribute("aria-label", `${sel.getAttribute("aria-label")}: ${face.textContent}`);
-rows.forEach((r, i) => r.setAttribute("aria-selected", i === sel.selectedIndex));
+rows.forEach((r, i) => r.setAttribute("aria-selected", i === chosen()));
 };
 const mark = (i, show = true) => {
 active = clamp(i, 0, rows.length - 1);
@@ -701,7 +701,7 @@ const r = rows[active].getBoundingClientRect(), l = list.getBoundingClientRect()
 if (r.top < l.top + 10) list.scrollTop -= l.top + 10 - r.top; else if (r.bottom > l.bottom - 10) list.scrollTop += r.bottom - l.bottom + 10;
 }
 };
-const choose = (i) => { if (i === sel.selectedIndex) return; sel.selectedIndex = i; sel.dispatchEvent(new Event("change", { bubbles: true })); };
+const choose = (i) => { if (i < 0 || i === chosen()) return; sel.selectedIndex = i + 1; sel.dispatchEvent(new Event("change", { bubbles: true })); };
 const place = () => {
 const f = form.getBoundingClientRect(), b = face.getBoundingClientRect(), gap = 10, edge = W < 700 ? 14 : 20;
 const top = Math.max(0, bar.getBoundingClientRect().bottom) + gap, below = innerHeight - b.bottom - gap * 2, above = b.top - gap - top;
@@ -712,7 +712,9 @@ list.style.maxHeight = Math.max(180, Math.min(need, over ? above : below)) + "px
 list.style.left = clamp(b.left - f.left - 14, edge, Math.max(edge, f.width - list.offsetWidth - edge)) + "px";
 list.style.top = (over ? b.top - f.top - gap - list.offsetHeight : b.bottom - f.top + gap) + "px";
 };
-const open = () => { closers.forEach((c) => c()); place(); list.setAttribute("data-open", ""); face.setAttribute("aria-expanded", "true"); mark(sel.selectedIndex); };
+const open = () => { closers.forEach((c) => c()); place(); list.setAttribute("data-open", ""); face.setAttribute("aria-expanded", "true");
+if (chosen() < 0) { active = -1; rows.forEach((r) => r.removeAttribute("data-active")); list.scrollTop = 0; } else mark(chosen());
+};
 const close = () => { list.removeAttribute("data-open"); list.removeAttribute("data-keys"); face.setAttribute("aria-expanded", "false"); face.removeAttribute("aria-activedescendant"); };
 closers.push(close);
 list.addEventListener("pointerdown", (ev) => { if (ev.pointerType === "mouse") ev.preventDefault(); });
@@ -726,7 +728,7 @@ if (k === "Escape") { if (isOpen()) { ev.preventDefault(); close(); } return; }
 if (k.length === 1 && k !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
 ev.preventDefault(); if (!isOpen()) open();
 typed = ev.timeStamp - typedAt > 700 ? k.toLowerCase() : typed + k.toLowerCase(); typedAt = ev.timeStamp;
-const from = typed.length === 1 ? active + 1 : active, hit = opts.map((_, i) => (from + i) % opts.length).find((i) => $("b", rows[i]).textContent.toLowerCase().replace(/^(any|the|a) /, (m) => typed.startsWith(m[0]) && m[0] === typed[0] ? m : "").startsWith(typed));
+const from = Math.max(0, typed.length === 1 ? active + 1 : active), hit = opts.map((_, i) => (from + i) % opts.length).find((i) => $("b", rows[i]).textContent.toLowerCase().replace(/^(any|the|a) /, (m) => typed.startsWith(m[0]) && m[0] === typed[0] ? m : "").startsWith(typed));
 if (hit !== undefined) mark(hit); return;
 }
 if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " "].includes(k)) return;
@@ -736,20 +738,23 @@ if (!isOpen()) return open();
 if (k === "Enter" || k === " ") { choose(active); return close(); }
 if (k === "Home") mark(0); else if (k === "End") mark(rows.length - 1);
 else if (k === "ArrowLeft") mark(active - 1); else if (k === "ArrowRight") mark(active + 1);
-else if (k === "ArrowDown") mark(active === 0 ? 1 : active + cols < rows.length ? active + cols : active);
+else if (k === "ArrowDown") mark(active < 1 ? active + 1 : active + cols < rows.length ? active + cols : active);
 else mark(active - cols < 1 ? 0 : active - cols);
 });
 sel.addEventListener("change", sync); addEventListener("pageshow", sync);
 addEventListener("resize", () => isOpen() && place());
 const deal = opts.findIndex((o) => o.dataset.tour === "offer");
 if (deal > -1) $$(".promo .btn, .flyer .btn").forEach((a) => a.addEventListener("click", () => choose(deal)));
+const tour = opts.findIndex((o) => o.value === form.dataset.from);
+if (tour > -1) $$(".title .btn").forEach((a) => a.addEventListener("click", () => choose(tour)));
 sel.hidden = true; sel.after(face); form.append(list); sync();
 });
 document.addEventListener("pointerdown", (ev) => { if (!ev.target.closest(".face, .picks")) closers.forEach((c) => c()); });
 form?.addEventListener("submit", (ev) => {
 ev.preventDefault();
-const f = new FormData(form), name = f.get("name").trim();
-const text = `Hello Trip Sri Lanka,\n\nI would like to travel in ${f.get("month")} for ${f.get("length")}, and I would love to see ${f.get("see")}.${name ? `\n\n${name}` : ""}`;
+const [month, length, see, name] = ["month", "length", "see", "name"].map((n) => form.elements.namedItem(n).value.trim()), { from } = form.dataset;
+const wish = `I would like to travel ${month ? `in ${month}` : "to Sri Lanka"}${length ? ` for ${length}` : ""}${see ? `, and I would love to see ${see}` : ""}.${!see && from ? ` I was looking at ${from}.` : ""}`;
+const text = `Hello Trip Sri Lanka,\n\n${wish}${name ? `\n\n${name}` : ""}`;
 if (ev.submitter?.value === "email") location.href = `mailto:${form.dataset.mail}?subject=${encodeURIComponent("A trip to Sri Lanka")}&body=${encodeURIComponent(text)}`;
 else window.open(`${form.dataset.wa}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 });
