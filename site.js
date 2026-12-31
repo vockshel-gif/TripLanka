@@ -19,56 +19,58 @@ scenes.push(s);
 }
 }
 scene("coast", (s) => {
-const reel = $(".herofilm", s.el), lead = $("video", reel), shade = $(".shade", s.el), turns = $$(".turn", s.el), foams = $$(".foam", s.el), veil = $(".veil", s.el);
-const cover = $(".cover", s.el), g = $("g", cover), line = $(".line", cover), shallows = $(".shallows", cover);
-const hello = $(".hello", s.el), say = $(".say", s.el), [one, two, three] = say.children, after = $(".after", s.el);
+const reel = $(".herofilm", s.el), clips = $$("video", reel), shade = $(".shade", s.el), turns = $$(".turn", s.el), films = turns.map((t) => $("video", t)), veil = $(".veil", s.el);
+const hello = $(".hello", s.el), say = $(".say", s.el), [hills, sea] = say.children, after = $(".after", s.el);
 if (!motion) { s.stage.after(say); return {}; }
-const MX = 330, MY = 287; let K0 = 9, K1 = 1, C0 = [0, 0], C1 = [0, 0], top = 0, land = null, tall = false;
-const reels = turns.map((t) => $("video", t)), films = new Map([lead, ...reels].map((v) => [v, false])), saving = navigator.connection?.saveData; let here = false;
+const MELT = 1.2, asked = new Set(), shown = new Set(), warm = new Set(), saving = navigator.connection?.saveData; let here = false, lead = true, now = 0, old = null, late, go = false;
 const load = (v) => {
-if (v.poster) return; const from = v.dataset.film + (W < 700 ? "-s" : ""); v.poster = from + ".webp";
-if (!saving) { v.preload = "auto"; v.src = from + ".mp4"; }
+if (asked.has(v)) return; asked.add(v); const from = v.dataset.film + (W < 700 ? "-s" : ""); if (films.includes(v)) v.poster = from + ".webp";
+if (saving) return; v.preload = "auto"; v.src = from + ".mp4";
+if (clips.indexOf(v) > 0) { warm.add(v); v.play().catch(() => {}).then(() => { warm.delete(v); if (clips[now] !== v) { v.pause(); v.currentTime = 0; } }); }
 };
-const go = (v) => { if (films.get(v)) load(v); if (films.get(v) && here && !saving) v.play().catch(() => {}); else v.pause(); };
+const roll = () => {
+if (saving) return;
+const on = (v, yes) => (yes && here && (go || v !== clips[0]) ? v.paused && !v.ended && v.play().catch(() => {}) : warm.has(v) || v.pause());
+clips.forEach((v, i) => on(v, lead && (i === now || v === old))); films.forEach((v) => on(v, shown.has(v))); pass();
+};
+const pass = () => {
+const v = clips[now], n = (now + 1) % clips.length, next = clips[n];
+if (!lead || old || n === now || !(v.ended || v.duration - v.currentTime < MELT)) return;
+if (next.readyState < 3) { load(next); if (here && next.paused) next.play().catch(() => {}); return; }
+old = v; now = n; clips.forEach((c) => { c.style.zIndex = c === next ? 2 : c === old ? 1 : 0; }); next.toggleAttribute("data-on", true); roll();
+clearTimeout(late); late = setTimeout(() => { const v = old; old = null; v.pause(); v.toggleAttribute("data-on", false); v.currentTime = 0; load(clips[(now + 1) % clips.length]); }, MELT * 1000 + 100);
+};
+clips.forEach((v) => ["timeupdate", "ended", "canplay"].forEach((n) => v.addEventListener(n, pass)));
 prepareFilms = () => {
-const queue = [...films.keys()], next = () => { const v = queue.shift(); if (!v) return; load(v); if (v.readyState > 3) next(); else v.addEventListener("canplaythrough", next, { once: true }); };
-next(); return saving ? [] : [lead];
+const queue = [...clips.slice(0, 2), films[0]];
+const next = () => {
+const v = queue.shift(); if (!v) return; load(v); roll();
+const calls = ["progress", "canplaythrough", "suspend", "timeupdate"];
+const check = (ev) => {
+const all = v.buffered.length && v.buffered.end(v.buffered.length - 1) > v.duration - .3;
+if (!all && !(ev?.type === "suspend" && v.readyState > 3)) return;
+calls.forEach((n) => v.removeEventListener(n, check)); next();
 };
-const roll = (v, want) => { if (films.get(v) !== want) { films.set(v, want); go(v); } };
-new IntersectionObserver((seen) => { here = seen.at(-1).isIntersecting; films.forEach((_, v) => go(v)); }).observe(s.stage);
-const inside = (x, y) => line.isPointInFill(new DOMPoint(x, y));
+calls.forEach((n) => v.addEventListener(n, check)); check();
+};
+if (saving) { load(clips[0]); return []; }
+const start = () => { if (!go) { go = true; roll(); } }; ["canplaythrough", "suspend"].forEach((n) => clips[0].addEventListener(n, start, { once: true })); setTimeout(start, 9000);
+next(); return [clips[0]];
+};
+new IntersectionObserver((seen) => { here = seen.at(-1).isIntersecting; roll(); }).observe(s.stage);
 return {
-measure() {
-tall = W / H < 1.34;
-const F = tall ? [322, 372] : [328, 400];
-for (K0 = Math.max(W / 260, H / 330); K0 < 40; K0 *= 1.04) {
-const a = W / 2 / K0 + 9, b = H / 2 / K0 + 9;
-if ([[-a, -b], [a, -b], [-a, b], [a, b], [0, -b], [0, b], [-a, 0], [a, 0]].every(([x, y]) => inside(F[0] + x, F[1] + y))) break;
-}
-top = tall ? one.offsetTop + one.offsetHeight + 40 : 112; const room = H - spare - top - (tall ? 34 : 44), h = Math.max(200, tall ? Math.min(room, W * 1.35) : Math.min(room, W * .74));
-K1 = h / 501; C1 = [tall ? W / 2 : W * .735, top + room / 2]; C0 = [W / 2 - K0 * (F[0] - MX), H / 2 - K0 * (F[1] - MY)]; land ||= line.getBBox();
-},
 draw(p) {
-const out = ease(seg(p, .02, .25)), z = out * (1 - ease(seg(p, .42, .57))), k = K0 * (K1 / K0) ** z, w = (K0 - k) / (K0 - K1);
-cover.style.visibility = z ? "visible" : "hidden";
-if (z) g.setAttribute("transform", `translate(${mix(C0[0], C1[0], w).toFixed(2)} ${mix(C0[1], C1[1], w).toFixed(2)}) scale(${k.toFixed(4)}) translate(${-MX} ${-MY})`);
-const sh = seg(p, .22, .3) * (1 - seg(p, .42, .46)); shallows.style.opacity = sh.toFixed(3); shallows.style.visibility = sh ? "visible" : "hidden";
-if (z) {
-const X = mix(C0[0], C1[0], w), Y = mix(C0[1], C1[1], w), l = clamp(X + k * (land.x - MX), 0, W), r = clamp(X + k * (land.x + land.width - MX), 0, W), t = clamp(Y + k * (land.y - MY), 0, H), b = clamp(Y + k * (land.y + land.height - MY), 0, H);
-put(reel, (l + r - W) / 2, (t + b - H) / 2, Math.min(1, Math.max((r - l) / W, (b - t) / H) + .02));
-} else put(reel, 0, 0);
-fade(shade, 1 - seg(p, .04, .14)); roll(lead, p < .43);
-put(hello, 0, -ease(seg(p, 0, .15)) * H * .22); fade(hello, 1 - seg(p, .04, .12));
+const melt = [ease(seg(p, .12, .36)), ease(seg(p, .56, .78))], first = melt[0] < 1; let change = first !== lead; lead = first;
+fade(shade, 1 - seg(p, .06, .24)); fade(hello, 1 - seg(p, .04, .19)); put(hello, 0, -ease(seg(p, 0, .24)) * H * .14); put(reel, 0, 0, 1 + .07 * ease(seg(p, 0, .4)));
 turns.forEach((t, i) => {
-const f = ease(seg(p, [.28, .7][i], [.42, .83][i]));
-t.style.visibility = f && !(i === 0 && p > .84) ? "visible" : "hidden"; t.style.clipPath = `inset(${((1 - f) * 100).toFixed(2)}% 0 0)`;
-put(reels[i], 0, 0, 1.12 - .12 * seg(p, [.28, .7][i], [.74, 1][i])); roll(reels[i], f > 0 && !(i === 0 && p > .84));
-foams[i].style.visibility = f > .002 && f < .998 ? "visible" : "hidden"; put(foams[i], (f - .5) * 90, (1 - f) * H);
+const on = melt[i] > 0 && !(i === 0 && melt[1] === 1), v = films[i]; fade(t, melt[i]); put(v, 0, 0, 1.1 - .1 * seg(p, [.12, .56][i], [.8, 1][i]));
+if (on !== shown.has(v)) { if (on) { shown.add(v); load(v); if (films[i + 1]) load(films[i + 1]); } else shown.delete(v); change = true; }
 });
-veil.style.opacity = seg(p, .5, .58).toFixed(3);
-const show = (el, a, z, a2 = 2, z2 = 3) => { const o = seg(p, a, z), gone = seg(p, a2, z2); fade(el, o * (1 - gone)); put(el, 0, (1 - ease(o)) * (tall && el === one ? 18 : 46) - ease(gone) * 60); };
-show(one, tall ? .23 : .19, tall ? .28 : .25, .41, .46); show(two, .52, .58, .72, .77); show(three, .8, .86);
-const a = seg(p, .84, .91); after.style.opacity = a.toFixed(3); put(after, 0, (1 - ease(a)) * 26);
+if (change) roll();
+veil.style.opacity = seg(p, .14, .3).toFixed(3);
+const show = (el, a, z, a2 = 2, z2 = 3) => { const o = seg(p, a, z), gone = seg(p, a2, z2); fade(el, o * (1 - gone)); put(el, 0, (1 - ease(o)) * 40 - ease(gone) * 50); };
+show(hills, .24, .35, .56, .65); show(sea, .67, .78);
+const a = seg(p, .75, .85); after.style.opacity = a.toFixed(3); put(after, 0, (1 - ease(a)) * 24);
 },
 };
 });
@@ -92,197 +94,6 @@ s.el.style.height = pinned ? Math.round(far * 1.02 + H) + "px" : "";
 if (!pinned) { track.style.transform = ""; drift(-track.scrollLeft); }
 },
 draw(p) { if (pinned) { const x = -seg(p, .03, .97) * far; put(track, x, 0); drift(x); } },
-};
-});
-scene("season", (s) => {
-const count = $(".step span", s.el);
-const map = $(".map", s.el), sky = JSON.parse(map.dataset.sky), canvas = $("canvas", map), pen = canvas.getContext("2d");
-const ring = $(".ring", map), hand = $(".hand", map), frames = [$(".ground", map), $(".names", map)], probe = $(".probe", map);
-const spots = $$(".spot", map), values = $$(".v", map), dial = $$(".dial button", s.el), month = $(".month", s.el), tip = $(".tip", s.el), fit = $(".fit", s.el);
-const isle = new Path2D($(".isle", map).getAttribute("d"));
-const FIRST = "#a3d873", steps = [[50, "#82c246"], [sky.dry, "#6f97e6"], [180, "#456dc9"], [280, "#1b3380"]];
-const dryAt = sky.months.map((_, m) => sky.rain.filter((r) => r[m] < sky.dry).length / sky.rain.length);
-const figures = $(".figures", s.el), sheet = $(".sheet", figures), table = $("table", sheet), summary = $("summary", figures);
-const fold = (back) => {
-if (!figures.open || figures.hasAttribute("data-closing")) return;
-let late; const end = () => { clearTimeout(late); sheet.removeEventListener("animationend", over); figures.removeAttribute("data-closing"); figures.open = false; if (back) summary.focus({ preventScroll: true }); };
-const over = (ev) => ev.animationName === "ebb-sheet" && end();
-if (!motion) return end();
-late = setTimeout(end, 900); sheet.addEventListener("animationend", over); figures.setAttribute("data-closing", "");
-};
-summary.addEventListener("click", (ev) => { if (figures.open) { ev.preventDefault(); fold(true); } });
-figures.addEventListener("toggle", () => {
-root.toggleAttribute("data-figures", figures.open);
-if (!figures.open) return;
-const box = $(".sheet-scroll", sheet), c = $("thead .this-month", table), name = $("tbody th", table).offsetWidth;
-if (c && box.scrollWidth > box.clientWidth) box.scrollLeft = c.offsetLeft - name - (box.clientWidth - name - c.offsetWidth) / 2;
-$(".sheet-close", sheet).focus({ preventScroll: true });
-});
-$(".sheet-close", sheet).addEventListener("click", () => fold(true));
-addEventListener("keydown", (ev) => ev.key === "Escape" && fold(true));
-addEventListener("pointerdown", (ev) => { if (!figures.contains(ev.target)) fold(false); });
-const wind = [-.8, -.6, -.15, .12, .7, 1, 1, .9, .65, .15, -.35, -.75];
-const weigh = (x, y) => { const w = sky.at.map(([a, b]) => 1 / ((x - a) ** 2 + (y - b) ** 2 + 250)), t = w.reduce((a, b) => a + b); return w.map((v) => v / t); };
-const guess = (w, m) => w.reduce((a, v, i) => a + v * sky.rain[i][m], 0);
-const land = (x, y) => { pen.setTransform(1, 0, 0, 1, 0, 0); return pen.isPointInPath(isle, x, y, "evenodd"); };
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-let cells = [], gap = 0, u = 1, ox = 0, oy = 0, dpr = 1, now = -1, pos = 0, ride = 0, busyTill = 0, odd = false, size = 0, held = 0, shownAt = 0;
-const G = 8, X0 = 184, Y0 = 26, NX = 38, NY = 67, nodes = [], rowsOf = [];
-const gusts = Array.from({ length: 28 }, () => ({ x: 0, y: 0, l: rnd(), v: .6 + rnd() * .8 }));
-const blowIn = (g) => { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 268; g.x = 330 + Math.cos(a) * r; g.y = 287 + Math.sin(a) * r; g.l = 0; };
-gusts.forEach((g) => { const l = g.l; blowIn(g); g.l = l; });
-function plant(step) {
-if (!nodes.length) {
-const wet = [];
-for (let r = 0; r < NY; r++) for (let c = 0; c < NX; c++) { const x = X0 + c * G, y = Y0 + r * G, w = weigh(x, y); nodes.push(sky.months.map((_, m) => guess(w, m))); wet.push(land(x, y)); }
-for (let r = 0; r < NY - 1; r++) { rowsOf.push([]); for (let c = 0; c < NX - 1; c++) { let near = false; for (let a = -1; a < 3; a++) for (let b = -1; b < 3; b++) near ||= !!(c + b >= 0 && c + b < NX && wet[(r + a) * NX + c + b]); if (near) rowsOf[r].push(c); } }
-}
-if (step === gap) return; gap = step; cells = []; seed = 11;
-for (let r = 0, y = 34; y < 542; y += step * .866, r++) for (let x = 188 + (r % 2) * step / 2; x < 472; x += step) {
-const a = x + (rnd() - .5) * step * .7, b = y + (rnd() - .5) * step * .7, h = rnd(), z = rnd();
-if (!land(a, b)) continue;
-const w = weigh(a, b); cells.push({ x: a, y: b, f: sky.months.map((_, m) => guess(w, m)), h, z });
-}
-}
-const field = new Float32Array(NX * NY);
-function above(T) {
-const area = new Path2D(), line = new Path2D();
-rowsOf.forEach((row, r) => {
-const y = Y0 + r * G; let from = -1, last = -2;
-const flush = () => { if (from >= 0) area.rect(X0 + from * G, y, (last - from + 1) * G, G); from = -1; };
-for (const c of row) {
-const n = r * NX + c, v = [field[n], field[n + 1], field[n + NX + 1], field[n + NX]], full = v[0] >= T && v[1] >= T && v[2] >= T && v[3] >= T;
-if (from >= 0 && (!full || c !== last + 1)) flush();
-if (full) { if (from < 0) from = c; last = c; continue; }
-if (v[0] < T && v[1] < T && v[2] < T && v[3] < T) continue;
-const x = X0 + c * G, P = [[x, y], [x + G, y], [x + G, y + G], [x, y + G]], out = [], cross = [];
-for (let k = 0; k < 4; k++) {
-const a = v[k], b = v[(k + 1) % 4], p = P[k], q = P[(k + 1) % 4];
-if (a >= T) out.push(p);
-if (a >= T !== b >= T) { const f = (T - a) / (b - a), z = [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; out.push(z); cross.push(z); }
-}
-out.forEach((p, k) => k ? area.lineTo(p[0], p[1]) : area.moveTo(p[0], p[1])); area.closePath();
-for (let k = 0; k + 1 < cross.length; k += 2) { line.moveTo(cross[k][0], cross[k][1]); line.lineTo(cross[k + 1][0], cross[k + 1][1]); }
-}
-flush();
-});
-return [area, line];
-}
-function paint(t, dt) {
-const at = pos + 12, i = Math.floor(at) % 12, j = (i + 1) % 12, v = ease(clamp((at % 1 - .2) / .6)), blow = mix(wind[i], wind[j], v), strong = Math.abs(blow);
-ride += blow * dt * .0016;
-for (let r = 0, n = 0; r < NY; r++) for (let c = 0; c < NX; c++, n++) field[n] = mix(nodes[n][i], nodes[n][j], v) * (1 + .045 * Math.sin(c * .42 - r * .3 - ride * 2 + t * .0005) + .03 * Math.sin(r * .55 + c * .16 + t * .0009));
-const rain = new Path2D(), air = new Path2D();
-for (const c of cells) {
-const mm = mix(c.f[i], c.f[j], v), k = clamp((mm - sky.dry) / 260); if (mm < sky.dry + 8 || c.z > .3 + k * .7) continue;
-const f = dt || t ? (t * (.0005 + .0004 * c.z) + c.h) % 1 : .5, l = (5 + 8 * k) * Math.sin(Math.PI * f), x = c.x + (f - .5) * 16 * blow * .7, y = c.y + (f - .5) * 26;
-rain.moveTo(x - l * .35 * blow, y - l * .7); rain.lineTo(x + l * .35 * blow, y + l * .7);
-}
-for (const g of gusts) {
-g.l += dt * .00034 * (.5 + strong) * g.v; if (g.l >= 1) blowIn(g);
-const a = Math.sin(Math.PI * g.l), d = (g.l - .5) * 130 * blow * g.v, x = g.x + d * .78, y = g.y - d * .62, l = a * (3 + 34 * strong) * g.v;
-air.moveTo(x - l * .78, y + l * .62); air.bezierCurveTo(x - l * .42, y + l * .08, x + l * .42, y - l * .08, x + l * .78, y - l * .62);
-}
-pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, canvas.width, canvas.height); pen.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, oy * dpr);
-pen.lineCap = pen.lineJoin = "round"; pen.lineWidth = 1.5 / u; pen.strokeStyle = "rgb(255 255 255 / .34)"; pen.stroke(air);
-pen.save(); pen.clip(isle, "evenodd");
-pen.fillStyle = FIRST; pen.fillRect(X0 - G, Y0 - G, (NX + 2) * G, (NY + 2) * G);
-for (const [T, colour] of steps) {
-const [area, line] = above(T), shore = T === sky.dry;
-pen.fillStyle = colour; pen.fill(area);
-if (shore) { pen.strokeStyle = "rgb(255 255 255 / .3)"; pen.lineWidth = 9 / u; pen.stroke(line); }
-pen.strokeStyle = shore ? "#fff" : "rgb(255 255 255 / .38)"; pen.lineWidth = (shore ? 2.4 : 1) / u; pen.stroke(line);
-}
-pen.strokeStyle = "rgb(255 255 255 / .85)"; pen.lineWidth = 1.7 / u; pen.stroke(rain);
-pen.restore();
-pen.strokeStyle = "#fff"; pen.lineWidth = 1.8 / u; pen.stroke(isle);
-dialRing();
-}
-function dialRing() {
-const q = size / 800, deg = (pos + .5) * 30, green = new Path2D(), pale = new Path2D(), lift = 9 + held * 5;
-for (let d = 0; d < 360; d += 2) {
-const m = (d - 15 + 360) / 30, a = Math.floor(m) % 12, dry = mix(dryAt[a], dryAt[(a + 1) % 12], ease(m % 1));
-const off = Math.abs((d - deg + 540) % 360 - 180), near = Math.exp(-off * off / 160), r0 = 318 - near * 3, r1 = 324 + dry * 17 + near * lift, w = d * Math.PI / 180, sx = Math.sin(w), sy = -Math.cos(w), P = dry > .34 ? green : pale;
-P.moveTo(sx * r0, sy * r0); P.lineTo(sx * r1, sy * r1);
-}
-pen.setTransform(q * dpr, 0, 0, q * dpr, size / 2 * dpr, map.clientHeight / 2 * dpr); pen.lineWidth = 3.6;
-pen.strokeStyle = "rgb(255 255 255 / .42)"; pen.stroke(pale); pen.strokeStyle = "#82c246"; pen.stroke(green);
-}
-function show(i) {
-if (i === now) return; const way = i > now ? 1 : -1, list = sky.suits[i]; now = i;
-count.textContent = `${i + 1} of 12`; month.textContent = sky.months[i][0]; tip.textContent = sky.months[i][1];
-fit.innerHTML = list.length === sky.tours.length ? `<a href="#tours">All six tours</a> stay mostly dry this month.` : list.length ? `Mostly dry this month: ${list.map((k) => `<a href="${sky.tours[k][1]}">${sky.tours[k][0]}</a>`).join(" and ")}` : `<a href="#plan">Ask us how to plan around the rain</a>`;
-for (const r of table.rows) [...r.cells].forEach((c, k) => c.classList.toggle("this-month", k === i + 1));
-spots.forEach((g, k) => { g.classList.toggle("dry", sky.rain[k][i] < sky.dry); values[k].textContent = sky.rain[k][i] + " mm"; });
-dial.forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-pressed", k === i); });
-const rush = performance.now() - shownAt < 260; shownAt = performance.now();
-if (motion && !rush) for (const el of [month, tip, fit]) el.animate([{ opacity: 0, transform: `translateY(${way * 18}px)` }, { opacity: 1, transform: "none" }], { duration: 460, easing: "cubic-bezier(.16,.8,.24,1)" });
-}
-const wheel = $(".hit", ring), row = $(".dial", s.el), MONTH = 1 / 12;
-let aim = MONTH / 2, shown = aim, turn = null, moved = false, rolling = 0, mine = false, rest;
-const place = () => { const p = ((shown % 1) + 1) % 1; pos = p * 12 - .5; hand.style.transform = `rotate(${(p * 360).toFixed(2)}deg)`; show(Math.floor(p * 12) % 12); };
-const head = (to) => {
-aim = to;
-const monthIndex = ((Math.floor(to * 12) % 12) + 12) % 12;
-s.el.dispatchEvent(new CustomEvent("travelmonth", { detail: sky.months[monthIndex][0], bubbles: true }));
-if (motion) { busyTill = performance.now() + 900; wake(); } else { shown = aim; place(); paint(0, 0); }
-};
-const centre = (p) => (Math.floor(p * 12) + .5) / 12;
-const pick = (i) => { const to = (i + .5) / 12; head(to + Math.round(aim - to)); };
-const from = (ev) => { const r = map.getBoundingClientRect(), x = ev.clientX - r.left - r.width / 2, y = ev.clientY - r.top - r.height / 2; return { a: Math.atan2(x, -y) / (2 * Math.PI), far: Math.hypot(x, y) / r.width, r }; };
-const grab = (ev) => { if (ev.button) return; moved = false; turn = { id: ev.pointerId, el: ev.currentTarget, a: from(ev).a, x: ev.clientX, y: ev.clientY, v: 0, t: ev.timeStamp }; };
-const drag = (ev) => {
-if (!turn || ev.pointerId !== turn.id) return;
-if (!moved) { if (Math.hypot(ev.clientX - turn.x, ev.clientY - turn.y) < 5) return; moved = true; held = 1; turn.el.setPointerCapture(ev.pointerId); s.el.toggleAttribute("data-turning", true); }
-const { a, far } = from(ev), dt = Math.max(1, ev.timeStamp - turn.t);
-if (far < .15) { turn.v = 0; return; }
-const d = ((a - turn.a + 1.5) % 1) - .5;
-turn.a = a; turn.v = Math.abs(d) > .12 ? 0 : mix(turn.v, d / dt, .4); turn.t = ev.timeStamp; head(aim + d);
-};
-const release = (ev) => {
-if (!turn || ev.pointerId !== turn.id) return; const { v, t } = turn; turn = null; held = 0; s.el.removeAttribute("data-turning");
-if (!moved) return; setTimeout(() => { moved = false; });
-head(centre(aim + (ev.timeStamp - t < 80 ? clamp(v * 220, -.2, .2) : 0)));
-};
-for (const el of [wheel, $(".grip", ring), ...dial]) { el.addEventListener("pointerdown", grab); el.addEventListener("pointermove", drag); el.addEventListener("pointerup", release); el.addEventListener("pointercancel", release); el.addEventListener("dragstart", (ev) => ev.preventDefault()); }
-row.addEventListener("click", (ev) => { if (moved) { ev.stopPropagation(); ev.preventDefault(); } }, true);
-dial.forEach((b, i) => b.addEventListener("click", () => pick(i)));
-$$(".step button", s.el).forEach((b, i) => b.addEventListener("click", () => head(centre(aim + (i ? MONTH : -MONTH)))));
-addEventListener("wheel", (ev) => { if (!s.el.contains(ev.target)) { rolling = ev.timeStamp; mine = false; } }, { passive: true });
-s.el.addEventListener("wheel", (ev) => {
-const fresh = ev.timeStamp - rolling > 180; rolling = ev.timeStamp;
-if (fresh) mine = false;
-if (ev.ctrlKey || figures.open || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
-const year = Math.floor(aim), first = year + MONTH / 2, last = year + 1 - MONTH / 2, down = ev.deltaY > 0;
-if (fresh) { const { far, r } = from(ev); mine = far <= .5 && r.top > -r.height * .2 && r.bottom < innerHeight + r.height * .2 && (down ? aim < last - .001 : aim > first + .001); }
-if (!mine) return;
-ev.preventDefault(); if (turn) return;
-const px = ev.deltaY * (ev.deltaMode === 1 ? 33 : ev.deltaMode === 2 ? 400 : 1), notch = Math.abs(px) >= 80;
-head(clamp(aim + (notch ? Math.sign(px) * Math.max(1, Math.round(Math.abs(px) / 120)) : px / 130) * MONTH, first, last));
-clearTimeout(rest); rest = setTimeout(() => { if (!turn) head(clamp(centre(aim + (down ? 1 : -1) * MONTH * .2), first, last)); }, 170);
-}, { passive: false });
-map.addEventListener("pointermove", (ev) => {
-if (ev.pointerType !== "mouse") return;
-const r = map.getBoundingClientRect(), x = (ev.clientX - r.left - ox) / u, y = (ev.clientY - r.top - oy) / u, on = land(x, y);
-probe.toggleAttribute("data-on", on); if (on) { probe.textContent = `About ${Math.max(5, Math.round(guess(weigh(x, y), now) / 5) * 5)} mm`; put(probe, ev.clientX - r.left, ev.clientY - r.top); }
-});
-map.addEventListener("pointerleave", () => probe.removeAttribute("data-on"));
-return {
-measure() {
-const w = map.clientWidth, h = map.clientHeight;
-size = w;
-u = w * (W < 700 ? .63 : .686) / 501; ox = w / 2 - 330 * u; oy = h / 2 - 287 * u;
-frames.forEach((f) => f.setAttribute("viewBox", [-ox / u, -oy / u, w / u, h / u].map((n) => n.toFixed(2)).join(" "))); map.style.setProperty("--u", u.toFixed(4));
-dpr = Math.min(devicePixelRatio || 1, W < 700 ? 2 : 1.75); const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-plant(u < .8 ? 15 : 12); place(); paint(0, 0);
-},
-each(y, k, t, dt) {
-if (!motion) return false;
-const gap = aim - shown;
-if (gap) { const step = gap * (1 - Math.exp(-dt / 85)), most = dt * .0021; shown = Math.abs(gap) < .0004 ? aim : shown + clamp(step, -most, most); place(); busyTill = t + 500; }
-odd = !odd; if (t < busyTill) paint(t, Math.min(dt, 50)); else if (odd) paint(t, Math.min(dt * 2, 60)); return true;
-},
 };
 });
 scene("ella", (s) => {
@@ -390,96 +201,23 @@ show(Math.round(D));
 },
 };
 });
-for (const card of $$(".crew")) {
-const stamp = $(".stamp", card), clock = $(".clock", stamp);
-const local = new Intl.DateTimeFormat("en-GB", { timeZone:"Asia/Colombo", hour:"2-digit", minute:"2-digit" });
-const updateTime = () => {
-clock.textContent = local.format(new Date());
-stamp.setAttribute("aria-label", "Colombo local time " + clock.textContent);
-};
-updateTime();
-setInterval(updateTime, 15000);
-const group = $(".portraits", card), faces = $$(".portrait", group);
-const [prev, next] = $$(".controls button", card), n = faces.length;
-const name = $("h4", card), role = $("footer p", card);
-let current = 0, start = null, swiped = false;
-function select(index, direction = 0) {
-current = (index + n) % n;
-const active = faces[current];
-const compact = card.clientWidth <= 600;
-faces.forEach((face, i) => {
-let offset = (i - current + n) % n;
-if (offset > n / 2) offset -= n;
-face.style.setProperty("--slot", offset);
-face.toggleAttribute("data-near", Math.abs(offset) <= 1);
-face.setAttribute("aria-pressed", face === active);
-face.tabIndex = compact && face !== active ? -1 : 0;
-});
-group.style.setProperty("--sun-x", (4 + 92 * (current + .5) / n - 10.5) + "cqw");
-if (name.textContent !== active.dataset.name) {
-name.textContent = active.dataset.name;
-role.textContent = active.dataset.role;
-}
-if (compact && direction && motion) {
-for (const portrait of $$("[data-near]", group)) {
-portrait.animate([{ translate: Math.sign(direction) * 100 + "% 0" }, { translate:"0 0" }],
-{ duration:380, easing:"cubic-bezier(.18,.8,.2,1)" });
-}
-}
-}
-faces.forEach((face, i) => {
-face.addEventListener("pointermove", (e) => {
-if (e.pointerType === "mouse" && !e.buttons && card.clientWidth > 600 && i !== current) select(i);
-});
-face.addEventListener("click", (e) => {
-if (!swiped || !e.detail) select(i, Number(face.style.getPropertyValue("--slot")));
-});
-face.addEventListener("focus", () => { if (card.clientWidth > 600) select(i); });
-});
-prev.addEventListener("click", () => select(current - 1, -1));
-next.addEventListener("click", () => select(current + 1, 1));
-group.addEventListener("keydown", (e) => {
-if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-e.preventDefault();
-const dir = e.key === "ArrowRight" ? 1 : -1;
-select(current + dir, dir);
-faces[current].focus({ preventScroll:true });
-});
-group.addEventListener("pointerdown", (e) => {
-swiped = false;
-start = e.isPrimary ? e : null;
-if (start) e.target.setPointerCapture(e.pointerId);
-});
-group.addEventListener("pointercancel", () => { start = null; });
-group.addEventListener("pointerup", (e) => {
-if (!start || start.pointerId !== e.pointerId) return;
-const dx = e.clientX - start.clientX, dy = e.clientY - start.clientY;
-start = null;
-swiped = Math.abs(dx) > 38 && Math.abs(dx) > 1.4 * Math.abs(dy);
-if (swiped) select(current - Math.sign(dx), -Math.sign(dx));
-});
-select(0);
-new ResizeObserver(() => select(current)).observe(card);
-}
 scene("voices", (s) => {
-const box = $(".rv", s.el), quotes = $$("figure", box), pics = $$(".rv-pics img", box), tabs = $$(".rv-tabs button", box), [back, next] = $$(".step button", box), count = $(".step span", box);
+const box = $(".rv", s.el), quotes = $$(".rv-quotes figure", box), [back, next] = $$(".step button", box), count = $(".step span", box);
 let now = 0, from = null;
 const show = (i) => {
 now = (i + quotes.length) % quotes.length;
-for (const set of [quotes, pics]) set.forEach((el, k) => el.toggleAttribute("data-on", k === now));
-tabs.forEach((b, k) => b.setAttribute("aria-pressed", k === now)); count.textContent = `${now + 1} of ${quotes.length}`;
+quotes.forEach((el, k) => el.toggleAttribute("data-on", k === now)); count.textContent = `${now + 1} of ${quotes.length}`;
 };
 box.setAttribute("data-live", "");
-tabs.forEach((b, i) => b.addEventListener("click", () => show(i)));
 back.addEventListener("click", () => show(now - 1)); next.addEventListener("click", () => show(now + 1));
 box.addEventListener("touchstart", (ev) => { from = [ev.touches[0].clientX, ev.touches[0].clientY]; }, { passive: true });
 box.addEventListener("touchend", (ev) => { if (!from) return; const x = ev.changedTouches[0].clientX - from[0], y = ev.changedTouches[0].clientY - from[1]; from = null; if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5) show(now - Math.sign(x)); }, { passive: true });
 const list = $(".guests", s.el), more = $(".guests-end button", s.el);
 list.setAttribute("data-short", ""); more.hidden = false;
 more.addEventListener("click", () => {
-const first = $$("li", list).find((li) => !li.offsetHeight);
 list.removeAttribute("data-short"); more.hidden = true;
-if (first) { first.tabIndex = -1; first.focus({ preventScroll: true }); }
+const first = $("li", list), r = list.getBoundingClientRect(); first.tabIndex = -1; first.focus({ preventScroll: true });
+if (r.top < 90) go(r.top + scrollY - 100);
 });
 return {};
 });
@@ -520,7 +258,6 @@ return cur !== D;
 };
 });
 const drifts = motion ? $$("[data-drift]").map((el) => ({ el, img: $("img", el), k: +el.dataset.drift })) : [];
-const slides = motion ? $$("[data-slide]").map((el) => ({ el, box: el.parentElement, k: +el.dataset.slide })) : [];
 if (motion) {
 $$("[data-rise]").forEach((h) => { h.innerHTML = `<span>${h.innerHTML}</span>`; });
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
@@ -600,7 +337,6 @@ for (const s of scenes) { s.flat = !!s.stage && getComputedStyle(s.stage).positi
 for (const s of scenes) { const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.size = r.height; s.at = null; }
 for (const d of drifts) { const r = d.el.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; }
 for (const d of reels) { const r = d.el.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; d.far = Math.min(d.el.scrollWidth - d.el.clientWidth, W * .8); }
-for (const d of slides) { d.off = W < 1000; if (d.off) d.el.style.transform = ""; const r = d.box.getBoundingClientRect(); d.top = r.top + scrollY; d.h = r.height; }
 bands = $$("[data-ink]").map((el) => { const r = el.getBoundingClientRect(); return { top: r.top + scrollY, end: r.bottom + scrollY, ink: el.dataset.ink, el }; });
 if (form) { const r = form.getBoundingClientRect(); formTop = r.top + scrollY; formSize = r.height; }
 pageEnd = Math.max(1, root.scrollHeight - innerHeight);
@@ -623,7 +359,6 @@ for (const d of reels) if (!d.held && y + H > d.top && y < d.top + d.h) {
 const c = clamp((y + H - d.top) / (H + d.h)); d.now = d.now === undefined ? c : mix(d.now, c, k); if (Math.abs(d.now - c) > .0004) busy = true;
 d.el.scrollLeft = (d.back ? 1 - d.now : d.now) * d.far;
 }
-for (const d of slides) if (!d.off && y + H * 1.3 > d.top && y < d.top + d.h + H * .3) { const c = clamp((d.top + d.h / 2 - y - H / 2) / H, -1, 1); d.now = d.now === undefined ? c : mix(d.now, c, k); if (Math.abs(d.now - c) > .0004) busy = true; put(d.el, 0, d.now * d.k * Math.min(H, 900)); }
 chrome(y);
 if (busy) requestAnimationFrame(tick); else { awake = false; lastTime = 0; }
 }
@@ -701,7 +436,7 @@ const seen = () => { try { return sessionStorage.getItem("offer-seen") === "1"; 
 const later = () => {
 if (flyer.open || seen()) return;
 const at = document.activeElement, r = $(".promo").getBoundingClientRect();
-if (document.hidden || $("dialog[open], .figures[open], [aria-expanded=true]") || at?.closest?.("form, .bar") || (r.top < H && r.bottom > 0) || form.getBoundingClientRect().top < H) return setTimeout(later, 4000);
+if (document.hidden || $("dialog[open], [aria-expanded=true]") || at?.closest?.("form, .bar") || (r.top < H && r.bottom > 0) || form.getBoundingClientRect().top < H) return setTimeout(later, 4000);
 show();
 };
 if (location.hash.length < 2) arrived.then(() => setTimeout(later, 5000));
@@ -802,29 +537,9 @@ const deal = opts.findIndex((o) => o.dataset.tour === "offer");
 if (deal > -1) $$(".promo .btn, .flyer .btn").forEach((a) => a.addEventListener("click", () => choose(deal)));
 if (sel.name === "month") {
 const key = "tripSriLanka.month";
-let manual = false;
-const remember = () => {
-try { sessionStorage.setItem(key, JSON.stringify({ month: sel.value, manual })); } catch {}
-};
-const restore = () => {
-try {
-const saved = JSON.parse(sessionStorage.getItem(key));
-if (saved && opts.some(o => o.value === saved.month)) {
-manual = saved.manual;
-sel.value = saved.month;
-sync();
-}
-} catch {}
-};
-restore();
-addEventListener("pageshow", restore);
-sel.addEventListener("change", () => { manual = true; remember(); });
-document.addEventListener("travelmonth", ({ detail }) => {
-if (manual || sel.value === detail) return;
-sel.value = detail;
-sync();
-remember();
-});
+const restore = () => { try { const m = JSON.parse(sessionStorage.getItem(key))?.month; if (m && opts.some((o) => o.value === m)) { sel.value = m; sync(); } } catch {} };
+restore(); addEventListener("pageshow", restore);
+sel.addEventListener("change", () => { try { sessionStorage.setItem(key, JSON.stringify({ month: sel.value })); } catch {} });
 }
 const tour = opts.findIndex((o) => o.value === form.dataset.from);
 if (form.dataset.from && (tour > -1 || sel.name === "length")) {
